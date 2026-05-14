@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hormonal Network</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow-x:hidden}
+body{background:#08080A;color:#C8C5BC;font-family:'DM Sans',sans-serif;min-height:100vh;min-height:100dvh}
+
+.grain{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999;opacity:0.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+header{text-align:center;padding:40px 20px 20px;position:relative}
+header h1{font-size:clamp(18px,4vw,28px);font-weight:600;letter-spacing:2px;color:#E8E6E0;text-transform:uppercase}
+header p{font-size:11px;letter-spacing:3px;color:#4A4843;margin-top:6px;text-transform:uppercase}
+
+.canvas-container{position:relative;width:100%;max-width:800px;margin:0 auto;padding:0 10px;aspect-ratio:1/1.1}
+@media(min-width:600px){.canvas-container{aspect-ratio:1/0.85}}
+canvas{width:100%;height:100%;display:block;cursor:pointer}
+
+.legend{display:flex;gap:20px;justify-content:center;padding:12px 20px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:#5A5852}
+.legend-line{width:18px;height:2px;border-radius:1px}
+
+.info-panel{
+  max-width:800px;margin:0 auto 40px;padding:0 20px;
+  opacity:0;transform:translateY(10px);transition:all 0.35s cubic-bezier(0.22,1,0.36,1);
+}
+.info-panel.visible{opacity:1;transform:translateY(0)}
+
+.info-card{
+  background:linear-gradient(135deg,#111113 0%,#0E0E10 100%);
+  border:1px solid #1E1E22;border-radius:16px;padding:28px 32px;
+  position:relative;overflow:hidden;
+}
+.info-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--node-color,#444),transparent);opacity:0.4;
+}
+
+.info-card .node-name{font-size:20px;font-weight:600;margin-bottom:2px}
+.info-card .node-essence{font-size:13px;color:#6B6963;margin-bottom:20px;font-style:italic}
+
+.info-sections{display:grid;gap:16px}
+@media(min-width:600px){.info-sections{grid-template-columns:1fr 1fr;gap:20px}}
+
+.info-section{background:#0C0C0E;border:1px solid #1A1A1E;border-radius:10px;padding:16px 18px}
+.info-section .section-label{
+  font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:#4A4843;margin-bottom:8px;font-family:'JetBrains Mono',monospace;
+}
+.info-section .section-text{font-size:13px;line-height:1.7;color:#8A8680}
+
+.connections-grid{margin-top:16px}
+.connections-grid .section-label{
+  font-size:10px;letter-spacing:1.5px;text-transform:uppercase;
+  color:#4A4843;margin-bottom:10px;font-family:'JetBrains Mono',monospace;
+}
+.conn-item{
+  display:flex;align-items:center;gap:8px;padding:6px 0;
+  border-bottom:1px solid #141416;font-size:13px;
+}
+.conn-item:last-child{border-bottom:none}
+.conn-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.conn-name{color:#C8C5BC;font-weight:500;min-width:100px}
+.conn-desc{color:#5A5852;font-size:12px}
+
+.tap-hint{
+  text-align:center;padding:16px;font-size:12px;color:#33322F;
+  letter-spacing:1px;
+}
+
+.axioms{
+  max-width:800px;margin:20px auto 60px;padding:0 20px;
+}
+.axioms h2{
+  font-size:12px;letter-spacing:3px;text-transform:uppercase;
+  color:#33322F;margin-bottom:16px;text-align:center;
+}
+.axiom-item{
+  font-size:12px;color:#4A4843;line-height:1.7;
+  padding:8px 0;border-bottom:1px solid #111113;
+}
+.axiom-num{
+  font-family:'JetBrains Mono',monospace;color:#2A2A2C;
+  margin-right:8px;font-size:11px;
+}
+
+.credit{text-align:center;padding:20px;font-size:11px;color:#222;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<header>
+  <h1>Hormonal Network</h1>
+  <p>Interactive map of your internal chemistry</p>
+</header>
+
+<div class="canvas-container">
+  <canvas id="net"></canvas>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-line" style="background:#1D9E75"></div>increases together</div>
+  <div class="legend-item"><div class="legend-line" style="background:#E24B4A;background:repeating-linear-gradient(90deg,#E24B4A 0 6px,transparent 6px 10px)"></div>inverse / suppresses</div>
+  <div class="legend-item"><div class="legend-line" style="background:#378ADD;background:repeating-linear-gradient(90deg,#378ADD 0 3px,transparent 3px 6px)"></div>synthesis chain</div>
+</div>
+
+<div class="tap-hint" id="tapHint">tap a node to explore</div>
+
+<div class="info-panel" id="infoPanel">
+  <div class="info-card" id="infoCard"></div>
+</div>
+
+<div class="axioms">
+  <h2>Key principles</h2>
+  <div class="axiom-item"><span class="axiom-num">01</span>Hormones act only when they interact with the receptor — presence in blood does not ensure effect.</div>
+  <div class="axiom-item"><span class="axiom-num">02</span>Increasing receptor sensitivity always has higher priority than increasing total production.</div>
+  <div class="axiom-item"><span class="axiom-num">03</span>Nothing exists separately — each hormone is connected with another directly or indirectly.</div>
+  <div class="axiom-item"><span class="axiom-num">04</span>The brain does not distinguish reality from imagination — same signals, same hormonal response.</div>
+  <div class="axiom-item"><span class="axiom-num">05</span>14-16 days minimum for the brain to register lifestyle changes and begin adaptation.</div>
+  <div class="axiom-item"><span class="axiom-num">06</span>Without sufficient movement and fluid circulation, hormones cannot reach receptors effectively.</div>
+</div>
+
+<div class="credit">Based on Arsen Markarian's methodology</div>
+
+<script>
+const nodes = [
+  {
+    id:'test',label:'Testosterone',color:'#D85A30',
+    px:0.27,py:0.12,
+    essence:'The corridor between too easy and too hard',
+    metaphysics:'Released in response to overcoming a manageable aggressive environment. Not released when there is no struggle or when the struggle is too difficult. Between these two states there is a corridor — intense struggle but victory is possible, desired results are realistic. The skill of finding this window is the main and determining one. When we reach a high standard of living, testosterone becomes our reward — it signals that we know how to struggle with life.',
+    physical:'Regulates intellectual activity, spatial-temporal orientation, mood (main male antidepressant), body composition, bone/muscle/ligament strength, blood pressure, strength of nervous contraction, posture and body geometry in space.',
+    high:'Calm self-confidence, unconditional respect from others, male body/face structure, focus on own development, clear consciousness and anti-reflection. Awareness of what needs improvement causes enthusiasm, not depression. Saw — did. Empty talk and dreams cause rejection.',
+    low:'Insecurity, timidity, destructive shyness, disbelief in positive outcomes. General sluggishness in body, mind, mood. Puffiness, swelling, softness. Inability to act here and now, desire to hide from problems.',
+    normalize:'Physical: quality stress management, healthy sleep, harmonious sexual energy management, massive volume of movement and fluid circulation (baths, cold pools, running, wrestling, yoga). Psyche: find your corridor of struggle, constant victories, focus only on what you control. Society: behave as if striving for the top, expand body language, defend boundaries, take up space.'
+  },
+  {
+    id:'cort',label:'Cortisol',color:'#E24B4A',
+    px:0.73,py:0.12,
+    essence:'Self-destructive doping for survival',
+    metaphysics:'When we do not have enough resources to continue the struggle, cortisol is released to obtain energy at the expense of ourselves. Also implements morning excitation and readiness to fight for life. Responsible for learning from mistakes — fixes dangerous circumstances in perception.',
+    physical:'Breaks down complex energy and building components into simpler ones for immediate survival. Regulates tissue composition and condition. Directly responsible for youth and longevity, physical and mental health.',
+    high:'Nervous, irritable. Stops being proactive, waits and reacts. Chronically — all tissues become weak, flabby, inflamed. Building material taken from skin, muscles, brain, bones, hair. Falls to lowest level of needs. Decision quality deteriorates without ability to change it consciously.',
+    low:'Feels great, energetic. Good tissue quality and condition. Feels space for actions in life. No burden of undigested mistakes. This is what prolongs youth and health.',
+    normalize:'Physical: culture of healthy sleep and rest, restore sugar metabolism, move a lot (movement = opportunity signal), chewing natural resins calms (precursor of nutrition signal). Psyche: auto-training — you have survived worse, acquire faith, exclude defeat from consciousness. Society: healthy environment, deep connections with close people as most powerful anti-stress system.'
+  },
+  {
+    id:'dopa',label:'Dopamine',color:'#7F77DD',
+    px:0.13,py:0.35,
+    essence:'What makes you go toward potential benefit',
+    metaphysics:'Responsible for binding us to anticipated actions. Makes us go where there is potential benefit despite fear and potential damage. Fixes successful combinations of actions that led to life improvement.',
+    physical:'Search instinct, curiosity, inquisitiveness, openness of mind, ability to connect unconnectable objects. Used for neuromuscular contraction.',
+    high:'Good drive, not twitchy, very open, curious, not conservative or dogmatic. Sees connections and understands how life is arranged. Everything is wanted, interesting, life is engaging.',
+    low:'Life is not interesting, nothing new is wanted. Only squeezing large doses from familiar abusive sources. Lives from one big spike to another — between them sits in smartphone, games, TV.',
+    normalize:'Physical: start with micro-movements (fingers, wrists) to release dopamine gradually without exhausting reserves, then build to walking. L-Tyrosine supplementation as raw material. Psyche: eliminate passive dopamine consumption (endless scrolling, top-10 lists), train yourself to entertain through active actions. Society: more achievements and social activity reduces tendency toward isolation and addiction.'
+  },
+  {
+    id:'sero',label:'Serotonin',color:'#1D9E75',
+    px:0.46,py:0.35,
+    essence:'Quiet, calm, confident joy',
+    metaphysics:'Optimism, sense of social justice, expectation of positive future. Quiet confident joy, serenity and healthy activity. Basic sense of safety in the close circle and in society. Unconditional expectation from people toward oneself of friendly or hostile behavior.',
+    physical:'Regulates sleep-wake cycle, digestion, cardiovascular and nervous system health, breathing, diaphragm tone, strength of love feelings. Almost all serotonin is synthesized in the gut.',
+    high:'Readiness to die today or live 10,000 years. Calmness, serenity, understanding of this world. Absolute satisfaction with what is happening. Gives willpower and ability to refuse harmful temptations now that are harmful later.',
+    low:'Life is bad, everyone around is enemies, nothing works out. Cannot fully fall asleep or wake up. Twitchiness, anxiety, fearfulness. Cannot work on one project without distraction. Becomes slave of passions.',
+    normalize:'Physical: morning sunlight to retina and skin (especially brown eyes), vitamin D, restore gut microflora (where serotonin is made), eliminate toxic substances, bright color palette in living space, controlled hypoxia. Psyche: stop hostile reactions to non-harmful events, perceive reality as neutral. Society: maximum communication, be yourself — each successful interaction confirms group is favorable.'
+  },
+  {
+    id:'prol',label:'Prolactin',color:'#D4537E',
+    px:0.87,py:0.35,
+    essence:'The rescue mechanism that stops you from fighting',
+    metaphysics:'Regulates subordination relationships. Released in response to social stress when forced to submit. Evolution\'s rescue mechanism so competing individuals do not kill each other — reduction of testosterone through prolactin increase. Losing in a social conflict or giving up living space triggers it.',
+    physical:'Regulates immune response. Body constitution according to female-maternal type.',
+    high:'State of a "rag." Defenseless, unlimited in giving out resources up to self-destruction. Cannot oppose, cannot refuse. Total self-sacrifice without ability to stop. Reflects and blames everything on self. Passivity, inability to take risks. Readiness to submit even where you disagree.',
+    low:'Uncompromising. Adequate self-assessment. Thought — did. Curiosity and activity. Cannot incorporate into uninteresting structures. Coexists only with people you actually like.',
+    normalize:'Physical: abstinence (main method), limit exposure to weak/broken people and corresponding content, fix sleep (disrupted sleep raises cortisol which pulls prolactin). Psyche: track when others push you on pity, develop insensitivity to pity manipulation. Society: communication with adult, healthy, responsible, serious men where no one gives slack.'
+  },
+  {
+    id:'nore',label:'Norepinephrine',color:'#378ADD',
+    px:0.13,py:0.60,
+    essence:'Deep focus, flow, the hunter\'s state',
+    metaphysics:'Regulates hunting, anticipation, focus on the object. Implements the program of the strong toward the weak, punishment from the right to the wrong. Responsible for restoring boundaries — territory, family, property, body. Implements the counter-offensive "Fight" response to danger and challenge.',
+    physical:'Vasodilation, deepened breathing, self-confidence, structured thoughts devoid of unnecessary movement. Energy-efficient action trajectories.',
+    high:'Deep calmness, relaxation, full focus, flow state. Easily engages in work and new projects, experiences drive. Complete absence of trembling.',
+    low:'Attention deficit. Focus lasts literally minutes. Nothing interesting except cheap easy tone boosters — casino, smartphones, internet scrolling, news.',
+    normalize:'Physical: remove inadequate spikes by reducing tea, coffee, loud music. L-Tyrosine supplement (raw material for dopamine → norepinephrine chain). Psyche: control adrenaline first — low base adrenaline means norepinephrine prevails in stress. Train long concentration (stare at one point for an hour = strong norepinephrine control). Society: take back the right to protect yourself. I can, I am worthy, I want, I take, I do.'
+  },
+  {
+    id:'adre',label:'Adrenaline',color:'#BA7517',
+    px:0.40,py:0.60,
+    essence:'Act before thinking — survival reflex',
+    metaphysics:'Forces to act before beginning to think. Always released in response to danger threatening survival. Regulates "run, stop or fight" — including stupor as an option. Regulates relationships between victim and predator, between the one in danger and the immediate danger.',
+    physical:'Narrowing of vessels, increase in blood pressure, acceleration of reaction speed, increased nervous system tone.',
+    high:'Cannot focus on anything. Obsessive anxious desire to look around. Cannot calm down. Cowardice, anxiety, fearfulness, twitchiness, suspiciousness. Desire to move and run. Impaired circulation. Non-directional — knows it must run but not where.',
+    low:'Full control of situation. Complete emotional composure. Long concentrated focus. Total fearlessness. Easily endures strongest external and internal pressure.',
+    normalize:'Physical: movement through changing scenery (not treadmills — brain needs moving objects). Driving, skateboard, bicycle, surfing. Full body trembling/shaking (natural animal mechanism suppressed by civilization). Psyche: break the illusion — "where is the predator? It is not there." Provoke the danger, see it doesn\'t respond. Society: interact only with calm people, no notifications, no phone sounds.'
+  },
+  {
+    id:'estr',label:'Estradiol',color:'#993556',
+    px:0.70,py:0.60,
+    essence:'Emotional explosion and expression',
+    metaphysics:'Demonstration and expression of emotions, plasticity of movements. Regulates emotional amplitude — intensity of acceleration from calm to extreme excitement. Responsible for hierarchical reassembly. When we have many experiences, organism increases estradiol so we survive them.',
+    physical:'Regulates body geometry, plasticity and body composition. Aromatized from testosterone in fat tissue — the more fat, the more conversion occurs.',
+    high:'Hysterical, mannered, primitive egocentric consciousness. Swollen, watery body. Excessive gesticulation. Breaks hierarchical boundaries — outbursts of anger, rage, accusations of injustice. Can be both constructive and destructive.',
+    low:'Low emotional swing amplitude. No unnecessary thoughts or emotions. Absolute cold-bloodedness. Lean, fit body — signals all testosterone remains unconverted.',
+    normalize:'Physical: cruciferous vegetables (cabbage in any form), citrus (grapefruit, lemon juice through straw), flax seeds/oil, fish oil, zinc. Reduce body fat + heavy weight training (estradiol spent during peak efforts). Exclude plastic containers. Psyche: give free rein to emotions — sing, dance, cry. Locking emotions causes more production. Society: be where you can be yourself, stop fitting into standards.'
+  },
+  {
+    id:'oxyc',label:'Oxytocin',color:'#0F6E56',
+    px:0.20,py:0.85,
+    essence:'Your strongest shield is your close circle',
+    metaphysics:'Responsible for incorporating you into your close circle. Without it — no feeling of being a single organism with your people. Regulates the entire process from conception through birth to raising a child. The most powerful anti-stress hormone — capable of leveling even the most severe physical and mental damage.',
+    physical:'Attachment, muscle tone, mood tone. Low oxytocin practically guarantees low serotonin — being unincorporated signals organism that you are alone, lost, done for.',
+    high:'Divine unity. You and a person have a single microcosm. Understand from half a word. Can be silent and understand everything.',
+    low:'Arguing, no understanding. Feels unsafe, oppressed. Cannot trust anyone. Suspicious, distrustful, looks for a catch everywhere.',
+    normalize:'Physical: touch and direct eye contact. Warmth of body and warmth of soul. Press and warm — natural human instinct. Psyche: share experiences, find common language, speak directly and openly, build trust gradually. Society: deepen existing connections over time — they become your oxytocin support, the most powerful anti-stress system that nothing can replace.'
+  },
+  {
+    id:'mela',label:'Melatonin',color:'#888780',
+    px:0.80,py:0.85,
+    essence:'The off switch that rebuilds you',
+    metaphysics:'Hormone of rest, relaxation, youth. Strong antioxidant and restorer. Its task is to switch us off from wakefulness and into recovery and rest.',
+    physical:'Regulates rejuvenation, recovery, falling asleep, sleep depth, evening/night mood.',
+    high:'Sleep without back legs. Nothing can wake you. Instant awakening completely refreshed and full of strength to the maximum.',
+    low:'Problems with falling asleep, fear of inability to sleep. Superficial non-restoring sleep. Morning brokenness. Evening mood drops to depressive even without reason. Tendency to anxiety, panic attacks, endless unproductive internal dialogues.',
+    normalize:'Physical: after 12-18 hours of the day completely limit stimulating input — information, food, drinks, company, scrolling. Reduce artificial lighting, use candles, blue light blockers. Daytime serotonin converts to melatonin. Evening breathing focused on deep exhalation. Psyche: auto-training — today was good, tomorrow will be better, I need sleep for it. Write anxious thoughts on paper. Society: privacy of rest place, family circle, tactile contact.'
+  }
+];
+
+const edges = [
+  {from:'test',to:'cort',type:'neg',desc:'Direct inverse dependence'},
+  {from:'test',to:'prol',type:'neg',desc:'Direct inverse dependence'},
+  {from:'test',to:'dopa',type:'pos',desc:'Tend to increase together'},
+  {from:'test',to:'nore',type:'pos',desc:'Tend to increase together'},
+  {from:'test',to:'sero',type:'pos',desc:'Tend to increase together'},
+  {from:'test',to:'adre',type:'neg',desc:'Testosterone decreases with adrenaline'},
+  {from:'test',to:'oxyc',type:'neg',desc:'Drops at peak oxytocin (safe circle = no competition)'},
+  {from:'cort',to:'prol',type:'pos',desc:'Growth often accompanied together'},
+  {from:'cort',to:'adre',type:'pos',desc:'Growth often accompanied together'},
+  {from:'cort',to:'sero',type:'neg',desc:'Cortisol suppresses serotonin'},
+  {from:'cort',to:'mela',type:'neg',desc:'Cortisol blocks melatonin production'},
+  {from:'cort',to:'oxyc',type:'neg',desc:'Inverse relationship'},
+  {from:'dopa',to:'prol',type:'neg',desc:'Direct inverse dependence'},
+  {from:'dopa',to:'nore',type:'syn',desc:'Tyrosine \u2192 Dopamine \u2192 Norepinephrine'},
+  {from:'sero',to:'mela',type:'syn',desc:'Daytime serotonin metabolized into melatonin'},
+  {from:'sero',to:'oxyc',type:'pos',desc:'Serotonin strongly depends on oxytocin'},
+  {from:'prol',to:'estr',type:'pos',desc:'Growth correlates with estradiol'},
+  {from:'adre',to:'mela',type:'neg',desc:'Adrenaline blocks melatonin'},
+  {from:'estr',to:'adre',type:'pos',desc:'Correlates with excitatory neurotransmitters'},
+];
+
+const canvas = document.getElementById('net');
+const ctx = canvas.getContext('2d');
+let W, H, dpr, selected = null, hovered = null;
+const nodeMap = {};
+nodes.forEach(n => nodeMap[n.id] = n);
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1;
+  W = rect.width; H = rect.height;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  nodes.forEach(n => { n.x = n.px * W; n.y = n.py * H; });
+  const baseR = Math.min(W, H);
+  nodes.forEach(n => n.r = baseR * 0.055);
+  draw();
+}
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return {r,g,b};
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const connectedIds = new Set();
+  if (selected) {
+    connectedIds.add(selected);
+    edges.forEach(e => {
+      if (e.from === selected || e.to === selected) {
+        connectedIds.add(e.from); connectedIds.add(e.to);
+      }
+    });
+  }
+
+  edges.forEach(e => {
+    const n1 = nodeMap[e.from], n2 = nodeMap[e.to];
+    const isActive = selected && (e.from === selected || e.to === selected);
+    const dimmed = selected && !isActive;
+    const alpha = dimmed ? 0.04 : isActive ? 0.7 : 0.2;
+    const lw = isActive ? 2.5 : 1.2;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = e.type === 'pos' ? '#1D9E75' : e.type === 'neg' ? '#E24B4A' : '#378ADD';
+    ctx.lineWidth = lw;
+
+    const dx = n2.x - n1.x, dy = n2.y - n1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const ux = dx/dist, uy = dy/dist;
+    const sx = n1.x + ux * (n1.r + 4), sy = n1.y + uy * (n1.r + 4);
+    const ex = n2.x - ux * (n2.r + 4), ey = n2.y - uy * (n2.r + 4);
+
+    if (e.type === 'neg') ctx.setLineDash([8, 5]);
+    else if (e.type === 'syn') ctx.setLineDash([3, 5]);
+    else ctx.setLineDash([]);
+
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  });
+
+  nodes.forEach(n => {
+    const isSelected = selected === n.id;
+    const isConnected = connectedIds.has(n.id);
+    const dimmed = selected && !isConnected;
+    const isHovered = hovered === n.id;
+    const alpha = dimmed ? 0.08 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (isSelected || isHovered) {
+      const rgb = hexToRgb(n.color);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r + 12, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${isSelected ? 0.08 : 0.05})`;
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+    const rgb = hexToRgb(n.color);
+    ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},0.12)`;
+    ctx.fill();
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth = isSelected ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = n.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fontSize = Math.max(9, n.r * 0.32);
+    ctx.font = `600 ${fontSize}px 'DM Sans',sans-serif`;
+
+    const parts = {
+      'Testosterone':['Testo-','sterone'],'Cortisol':['Corti-','sol'],
+      'Dopamine':['Dopa-','mine'],'Serotonin':['Sero-','tonin'],
+      'Prolactin':['Pro-','lactin'],'Norepinephrine':['Norepi-','nephrine'],
+      'Adrenaline':['Adre-','naline'],'Estradiol':['Estra-','diol'],
+      'Oxytocin':['Oxy-','tocin'],'Melatonin':['Mela-','tonin']
+    }[n.label];
+
+    if (parts) {
+      ctx.fillText(parts[0], n.x, n.y - fontSize * 0.45);
+      ctx.fillText(parts[1], n.x, n.y + fontSize * 0.55);
+    } else {
+      ctx.fillText(n.label, n.x, n.y);
+    }
+
+    ctx.restore();
+  });
+}
+
+function getNodeAt(mx, my) {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const n = nodes[i];
+    const dx = mx - n.x, dy = my - n.y;
+    if (dx*dx + dy*dy <= (n.r + 8) * (n.r + 8)) return n;
+  }
+  return null;
+}
+
+function showInfo(n) {
+  const panel = document.getElementById('infoPanel');
+  const card = document.getElementById('infoCard');
+  document.getElementById('tapHint').style.display = 'none';
+
+  const conns = [];
+  edges.forEach(e => {
+    if (e.from === n.id || e.to === n.id) {
+      const otherId = e.from === n.id ? e.to : e.from;
+      const other = nodeMap[otherId];
+      const dotColor = e.type === 'pos' ? '#1D9E75' : e.type === 'neg' ? '#E24B4A' : '#378ADD';
+      conns.push(`<div class="conn-item"><div class="conn-dot" style="background:${dotColor}"></div><span class="conn-name">${other.label}</span><span class="conn-desc">${e.desc}</span></div>`);
+    }
+  });
+
+  card.style.setProperty('--node-color', n.color);
+  card.innerHTML = `
+    <div class="node-name" style="color:${n.color}">${n.label}</div>
+    <div class="node-essence">${n.essence}</div>
+    <div class="info-sections">
+      <div class="info-section"><div class="section-label">Metaphysics</div><div class="section-text">${n.metaphysics}</div></div>
+      <div class="info-section"><div class="section-label">Physical manifestations</div><div class="section-text">${n.physical}</div></div>
+      <div class="info-section"><div class="section-label">At high values</div><div class="section-text">${n.high}</div></div>
+      <div class="info-section"><div class="section-label">At low values</div><div class="section-text">${n.low}</div></div>
+    </div>
+    <div class="info-section" style="margin-top:16px"><div class="section-label">How to normalize</div><div class="section-text">${n.normalize}</div></div>
+    <div class="connections-grid"><div class="section-label">Connections</div>${conns.join('')}</div>
+  `;
+  panel.classList.add('visible');
+  setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
+}
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const n = getNodeAt(mx, my);
+  if (n) {
+    selected = selected === n.id ? null : n.id;
+    if (selected) showInfo(n);
+    else {
+      document.getElementById('infoPanel').classList.remove('visible');
+      document.getElementById('tapHint').style.display = 'block';
+    }
+  } else {
+    selected = null;
+    document.getElementById('infoPanel').classList.remove('visible');
+    document.getElementById('tapHint').style.display = 'block';
+  }
+  draw();
+});
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const n = getNodeAt(mx, my);
+  const newHover = n ? n.id : null;
+  if (newHover !== hovered) { hovered = newHover; canvas.style.cursor = hovered ? 'pointer' : 'default'; draw(); }
+});
+
+canvas.addEventListener('touchstart', e => {
+  const rect = canvas.getBoundingClientRect();
+  const touch = e.touches[0];
+  const mx = touch.clientX - rect.left, my = touch.clientY - rect.top;
+  const n = getNodeAt(mx, my);
+  if (n) {
+    e.preventDefault();
+    selected = selected === n.id ? null : n.id;
+    if (selected) showInfo(n);
+    else {
+      document.getElementById('infoPanel').classList.remove('visible');
+      document.getElementById('tapHint').style.display = 'block';
+    }
+    draw();
+  }
+}, { passive: false });
+
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>
